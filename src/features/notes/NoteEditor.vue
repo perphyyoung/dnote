@@ -409,6 +409,11 @@ function onHover(e: PointerEvent): void {
   const el = scroller.value;
   if (!el) return;
   const rect = el.getBoundingClientRect();
+  // 只有指针进入左侧槽才让手柄显形：停在文字上时星标要一直可见（`Alt+S` 翻转后立刻看得到）
+  if (e.clientX - rect.left >= HANDLE_W) {
+    hoverIndex.value = null;
+    return;
+  }
   // 行盒是实测的：折行后一个逻辑行可以很高，所以不能再用「(y - 顶部) / 行高」这种均匀行高算法
   hoverIndex.value = lineIndexAt(e.clientY - rect.top + el.scrollTop, boxes.value);
 }
@@ -1213,7 +1218,7 @@ function flashDropped(first: number, last: number): void {
           height: `${boxTop(droppedRange.last) + boxHeight(droppedRange.last) - boxTop(droppedRange.first)}px`,
         }"
       />
-      <!-- 星标：与手柄同槽，默认常显；悬停 / 拖拽该行时让位给手柄。
+      <!-- 星标：与手柄同槽，默认常显；指针进入左侧槽（手柄显形）或拖拽该行时让位给手柄。
            黄色是唯一形态，不做空心态 —— 没有星标就什么都不画。 -->
       <div
         v-for="index in starredRows"
@@ -1252,13 +1257,14 @@ function flashDropped(first: number, last: number): void {
         ↳
       </div>
       <!-- 拖拽手柄：**只在逻辑行的首个视觉行**出现（折行块再高也只有一个手柄，不跟着变胖），
-           仍然是「指针停在这一行时才显形」。拖动中只留被抓住那一行的手柄 —— 整块范围已由
-           上面的源行罩交代，不必再亮起一排。 -->
+           并且只有「指针进入左侧槽」时才显形 —— 指针停在文字上时那一格要留给星标。拖动中只留
+           被抓住那一行的手柄 —— 整块范围已由上面的源行罩交代，不必再亮起一排。
+           键盘 Tab 到手柄上时也得看得见：它只靠 hover 显形，`focus-visible` 是唯一的替代入口。 -->
       <button
         v-for="(_, index) in lines"
         :key="index"
         type="button"
-        class="pointer-events-auto absolute flex cursor-grab touch-none items-center justify-center transition-opacity active:cursor-grabbing"
+        class="pointer-events-auto absolute flex cursor-grab touch-none items-center justify-center transition-opacity focus-visible:opacity-100 active:cursor-grabbing"
         :class="index === hoverIndex || index === drag?.grabIndex ? 'opacity-100' : 'opacity-0'"
         :style="{
           color: 'var(--note-fg-faint)',

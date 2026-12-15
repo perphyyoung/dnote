@@ -34,7 +34,7 @@ test.describe("星标", () => {
     await expect(starButton(page)).toHaveCount(0);
   });
 
-  test("加星 / 取消：左槽出现黄色 ★，悬停时让位给手柄，重载仍记住", async ({ page }) => {
+  test("加星 / 取消：左槽出现黄色 ★，指针进入左槽时让位给手柄，重载仍记住", async ({ page }) => {
     await caretTo(page, 1, 0);
     await starButton(page).click();
     await expect(starButton(page)).toHaveAttribute("aria-pressed", "true");
@@ -43,7 +43,7 @@ test.describe("星标", () => {
     await expect(star).toHaveCount(1);
     await expect(star).toHaveCSS("color", "rgb(234, 179, 8)"); // #eab308
 
-    // 悬停该行：星标让位给手柄（同一格，同一套显形规则）
+    // 指针进入左侧槽：星标让位给手柄（同一格，同一套显形规则）
     await hoverRow(page, 1);
     await expect(star).toHaveCSS("opacity", "0");
     await expect(lineHandles(page).nth(1)).toHaveCSS("opacity", "1");

@@ -67,10 +67,11 @@ test.describe("长行折行后的排版几何", () => {
     expect(Math.abs(handle.y - boxes[1].top)).toBeLessThanOrEqual(1);
   });
 
-  test("悬停在折行块的下部，命中的仍是这一行（不是按均匀行高算飞了）", async ({ page }) => {
+  test("指针停进折行块下部的左槽，命中的仍是这一行（不是按均匀行高算飞了）", async ({ page }) => {
     const boxes = await mirrorBoxes(page);
-    // 块底部往上 4px：均匀行高算法会算到第 3 行去（那里没有行），实测行盒必须仍判给第 2 行
-    await page.mouse.move(120, boxes[1].top + boxes[1].height - 4);
+    // x 必须在左侧槽内（手柄只在槽里显形）；y 取块底部往上 4px —— 均匀行高算法会算到第 3 行去
+    // （那里没有行），实测行盒必须仍判给第 2 行
+    await page.mouse.move(8, boxes[1].top + boxes[1].height - 4);
     await expect(lineHandles(page).nth(1)).toHaveCSS("opacity", "1");
     await expect(lineHandles(page).nth(2)).toHaveCSS("opacity", "0");
   });
