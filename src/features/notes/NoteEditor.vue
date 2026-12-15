@@ -827,6 +827,8 @@ async function copyLines(first: number, last: number): Promise<boolean> {
   // 最后一条路：临时选中这几行 + execCommand("copy")，只带文字
   const start = lineRange(el.value, first).start;
   const end = lineRange(el.value, last).end;
+  // 空行没有文字可选，跳过兜底：否则空选区会再次触发 `copy` 事件、转回 `onCopy` 形成递归
+  if (start === end) return false;
   const restore = el.selectionStart;
   el.setSelectionRange(start, end);
   const ok = document.execCommand("copy");
@@ -840,12 +842,18 @@ async function copyLines(first: number, last: number): Promise<boolean> {
 }
 
 /**
- * Ctrl+C：有选区就接管，把每行的颜色与星标一起写进剪贴板；没有选区交回浏览器原生
- * （原生在空选区下本来就什么也不复制）。
+ * Ctrl+C：有选区就接管，把每行的颜色与星标一起写进剪贴板；没有选区 = 光标行，
+ * 与浮条 / 右键菜单「复制当前行」同一条实现（原生在空选区下本来就什么也不复制）。
  */
 function onCopy(e: ClipboardEvent): void {
   const el = editor.value;
-  if (!el || el.selectionStart === el.selectionEnd) return;
+  if (!el) return;
+  if (el.selectionStart === el.selectionEnd) {
+    e.preventDefault(); // 原生此时复制不出东西，拦下来免得与异步写入抢剪贴板
+    const line = lineIndexOf(el.value, el.selectionStart);
+    void copyLines(line, line);
+    return;
+  }
   const text = el.value.slice(el.selectionStart, el.selectionEnd);
   if (text === "") return;
   e.preventDefault();

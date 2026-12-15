@@ -145,4 +145,22 @@ test.describe("带色复制粘贴", () => {
     await expect(lineStar(page, 3)).toHaveCount(0);
     await expect(lineStar(page, 0)).toHaveCount(1);
   });
+
+  test("无选区 Ctrl+C 复制光标行：颜色与星标一起走", async ({ page }) => {
+    await paint(page, 1, "蓝");
+    await star(page, 1);
+    await caretTo(page, 1, 0); // 只有光标，没有选区
+
+    await withClipboard(async () => {
+      await page.keyboard.press("Control+c");
+      await expectClipboardText("乙");
+      await page.keyboard.press("Control+End");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Control+v");
+      await expect(editor(page)).toHaveValue("甲\n乙\n丙\n乙");
+    });
+
+    await expectColor(page, 3, LINE_BLUE);
+    await expect(lineStar(page, 3), "星标应随无选区复制一起粘到新行").toHaveCount(1);
+  });
 });

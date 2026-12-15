@@ -9,7 +9,14 @@
  * （只改 UI 不写剪贴板的实现会在这里露馅）。
  */
 import { expect, type Page } from "@playwright/test";
-import { caretTo, expectClipboardText, seedLines, test, withClipboard } from "./e2e-helpers";
+import {
+  caretTo,
+  editor,
+  expectClipboardText,
+  seedLines,
+  test,
+  withClipboard,
+} from "./e2e-helpers";
 import { e2eLog } from "./e2e-logger";
 
 /// 预置三行：这样「选前两行」这种非全覆盖的断言才有区分度
@@ -46,6 +53,14 @@ test.describe("主界面多行选择与复制", () => {
     await page.keyboard.press("Shift+ArrowUp"); // 再往上吃到第二行行首
 
     expect(await copyAndRead(page, "第二行\n第三行")).toBe("第二行\n第三行");
+  });
+
+  test("无选区时 Ctrl+C 复制光标所在行", async ({ page }) => {
+    await caretTo(page, 1, 0); // 只有光标，没有选区
+    expect(await copyAndRead(page, "第二行")).toBe("第二行");
+
+    // 文档一个字符都没动
+    await expect(editor(page)).toHaveValue(LINES.join("\n"));
   });
 
   test("Ctrl+A 全选后复制的是整份内容", async ({ page }) => {
