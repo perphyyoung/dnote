@@ -286,26 +286,18 @@ function onDividerUp(): void {
   void syncPanelWidthLimits();
 }
 
-/// 切次级面板：点把手与 `Alt+S` 走同一条 —— 面板状态、偏好落盘与窗口宽度都由它包办
+/// 切次级面板：点把手走这一条 —— 面板状态、偏好落盘与窗口宽度都由它包办（`Alt+S` 已改给星标）
 function toggleSecondary(): void {
   void setSecondaryOpen(!secondaryOpen.value);
 }
 
-/// `Esc` 收设置面板、`Alt+S` 切次级面板：两者都挂 `document` 而不是元素级 —— 它们是**窗口级
-/// 动作**，焦点不在任何元素上时（刚启动、点过标题条）也要响应。（编辑器那两个快捷键不同：
-/// 它们只在编辑器内有意义，才必须元素级、不挂 document。）
+/// `Esc` 收设置面板挂 `document` 而不是元素级 —— 它是**窗口级动作**，焦点不在任何元素上时
+/// （刚启动、点过标题条）也要响应。（编辑器那几个快捷键不同：它们只在编辑器内有意义，
+/// 才必须元素级、不挂 document。）
 function onGlobalKeydown(e: KeyboardEvent): void {
   // 导入确认框开着时 `Esc` 先归它（与「颜色搭配弹层」同一口径：别顺手把整个面板也关了）
   if (pendingImport.value !== null && e.code === "Escape") {
     pendingImport.value = null;
-    return;
-  }
-  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyS") {
-    // 组字中是在选字；`repeat` 是按住不放的连发 —— 每次都要发一轮 setMinSize / setSize 的 IPC
-    if (e.isComposing || e.repeat) return;
-    // `!ctrlKey` 还挡掉了 `AltGr+S`（德语等布局下 AltGr 上报的是 ctrl+alt，那是在打字符）
-    e.preventDefault(); // 免得平台把 Alt+字母 当菜单助记键
-    toggleSecondary();
     return;
   }
   if (overlay.value === null || e.code !== "Escape") return;
@@ -838,7 +830,7 @@ function onVisibilityChange(): void {
           :class="secondaryOpen ? 'translate-x-1/2' : ''"
           aria-label="次级面板"
           :aria-expanded="secondaryOpen"
-          :title="secondaryOpen ? '收起次级面板 (Alt+S)' : '展开次级面板（不常改的笔记） (Alt+S)'"
+          :title="secondaryOpen ? '收起次级面板' : '展开次级面板（不常改的笔记）'"
           @click="toggleSecondary"
         >
           {{ secondaryOpen ? "‹" : "›" }}

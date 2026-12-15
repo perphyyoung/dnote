@@ -64,7 +64,8 @@ const mirror = (page: Page) => page.locator("[data-mirror]");
 /// 保持展开 —— 收起后 textarea 消失，导入后的断言就读不到它了；展开态由 `afterEach`
 /// 连偏好一起清掉（否则会跨轮次污染后面的用例）。
 async function seedSecondary(page: Page, text: string): Promise<void> {
-  await page.keyboard.press("Alt+s");
+  // 次级面板只能点主栏右缘的圆把手打开（`Alt+S` 已改给星标）
+  await page.getByRole("button", { name: "次级面板", exact: true }).click();
   const secondary = panelEditor(page, "secondary");
   await expect(secondary).toBeVisible();
   await secondary.fill(text);

@@ -126,7 +126,7 @@ function setColor(value: LineColor): void {
       class="flex h-6 w-6 items-center justify-center rounded transition hover:bg-slate-700"
       :class="starred ? 'text-slate-100' : 'text-slate-300'"
       :style="starred ? { color: '#eab308' } : undefined"
-      :title="starred ? `取消星标第 ${line + 1} 行` : `星标第 ${line + 1} 行`"
+      :title="starred ? `取消星标第 ${line + 1} 行 (Alt+S)` : `星标第 ${line + 1} 行 (Alt+S)`"
       aria-label="星标当前行"
       :aria-pressed="starred"
       @mousedown.prevent

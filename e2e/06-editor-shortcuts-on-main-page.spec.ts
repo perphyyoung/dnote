@@ -81,6 +81,24 @@ test.describe("编辑器快捷键", () => {
     expect(await editorText(page)).toBe(LINES.join("\n"));
   });
 
+  test("Alt+S 翻转光标行的星标：不改文本，多余修饰符不命中", async ({ page }) => {
+    await caretTo(page, 1, 0);
+    const star = page.locator('[data-line-star="1"]');
+
+    await page.keyboard.press("Alt+s");
+    await expect(star).toHaveCount(1);
+    expect(await editorText(page)).toBe(LINES.join("\n"));
+
+    await page.keyboard.press("Alt+s");
+    await expect(star).toHaveCount(0);
+
+    // 严格修饰符：多按 Ctrl / Shift 都不该星标（`!ctrlKey` 同时挡住 AltGr+S）
+    for (const key of ["Control+Alt+s", "Shift+Alt+s"]) {
+      await page.keyboard.press(key);
+      await expect(star, `${key} 不该星标`).toHaveCount(0);
+    }
+  });
+
   test("多了修饰符不命中：Ctrl+Alt+D / Ctrl+Shift+D 不删行，Ctrl+Alt+↓ 不移行", async ({
     page,
     app,
