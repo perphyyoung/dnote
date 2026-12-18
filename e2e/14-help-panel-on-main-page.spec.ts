@@ -22,7 +22,7 @@ const settingsButton = (page: Page) => page.getByRole("button", { name: "设置"
 const settingsPanel = (page: Page) => page.getByRole("dialog", { name: "设置" });
 
 /// 快捷键表格里逐行出现的键位，顺序也要一致 —— `Alt+↑ / Alt+↓` 是同一行
-const KEYS = ["Ctrl+D", "Alt+↑ / Alt+↓", "Alt+S", "F9"];
+const KEYS = ["Ctrl+D", "Alt+↑ / Alt+↓", "Alt+S", "Alt+R / G / B", "Alt+N", "F9"];
 
 test.describe("帮助面板", () => {
   test.beforeEach(async ({ page }) => {
@@ -58,8 +58,8 @@ test.describe("帮助面板", () => {
     await helpButton(page).click();
     const panel = helpPanel(page);
 
-    // 表格形式：4 行，每行一个行头（键位）+ 一个单元格（说明）。`Alt+↑ / Alt+↓` 同一行，
-    // 所以是 4 行 5 个键位；`Esc` 不在其中（它不上榜）。
+    // 表格形式：6 行，每行一个行头（键位）+ 一个单元格（说明）。`Alt+↑ / Alt+↓` 与颜色键各自合并成一行，
+    // 所以是 6 行 8 个键位；`Esc` 不在其中（它不上榜）。
     const rows = panel.getByRole("row");
     await expect(rows).toHaveCount(KEYS.length);
     const keys = await panel.getByRole("rowheader").allInnerTexts();

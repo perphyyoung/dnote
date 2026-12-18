@@ -147,7 +147,7 @@ function setColor(value: LineColor): void {
         type="button"
         class="flex h-6 w-6 items-center justify-center rounded transition hover:bg-slate-700"
         :aria-label="item.label"
-        :title="item.label"
+        :title="`${item.label} (${item.shortcut})`"
         :aria-pressed="color === item.value"
         @mousedown.prevent
         @click="setColor(item.value)"

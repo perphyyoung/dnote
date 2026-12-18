@@ -33,6 +33,7 @@ const TEMP = path.join(ROOT, "temp");
 
 /// 行颜色的断言值：hex 进了内联渐变后会被浏览器序列化成 rgb()，按序列化后的值写
 export const LINE_RED = "rgb(244, 63, 94)"; // #f43f5e
+export const LINE_GREEN = "rgb(22, 163, 74)"; // #16a34a
 export const LINE_BLUE = "rgb(37, 99, 235)"; // #2563eb
 
 export interface AppHandle {

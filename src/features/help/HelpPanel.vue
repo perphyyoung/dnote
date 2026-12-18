@@ -20,6 +20,8 @@ const SHORTCUTS: ReadonlyArray<{ keys: string; what: string }> = [
   { keys: "Ctrl+D", what: "删除光标所在行" },
   { keys: "Alt+↑ / Alt+↓", what: "上下移动光标所在行" },
   { keys: "Alt+S", what: "切换光标所在行星标" },
+  { keys: "Alt+R / G / B", what: "行颜色：红 / 绿 / 蓝" },
+  { keys: "Alt+N", what: "清除光标所在行的颜色" },
   { keys: "F9", what: "唤起/收回窗口（设置里启用）" },
 ];
 

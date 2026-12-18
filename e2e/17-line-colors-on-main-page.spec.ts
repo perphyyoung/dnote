@@ -10,6 +10,7 @@
 import { expect, type Page } from "@playwright/test";
 import {
   LINE_BLUE,
+  LINE_GREEN,
   LINE_RED,
   caretTo,
   editor,
@@ -187,5 +188,40 @@ test.describe("行颜色", () => {
     const rect = await line.boundingBox();
     if (!rect) throw new Error("取不到行颜色细线");
     expect(rect.y).toBeCloseTo(boxes[0].top + boxes[0].height, 0);
+  });
+
+  test("快捷键：Alt+R / Alt+G / Alt+B 上色，Alt+N 清除；显示开关关闭时不生效", async ({ page }) => {
+    await caretTo(page, 1, 0);
+    await expect(page.getByRole("button", { name: "红", exact: true })).toHaveAttribute(
+      "title",
+      "红 (Alt+R)",
+    );
+
+    await page.keyboard.press("Alt+r");
+    await expectColor(page, 1, LINE_RED);
+
+    await page.keyboard.press("Alt+g");
+    await expectColor(page, 1, LINE_GREEN);
+
+    await page.keyboard.press("Alt+b");
+    await expectColor(page, 1, LINE_BLUE);
+
+    await page.keyboard.press("Alt+n");
+    await expect(lineColor(page, 1)).toHaveCount(0);
+
+    // 严格修饰符：多按 Ctrl / Shift 都不该上色（`!ctrlKey` 同时挡住 AltGr+R）
+    for (const key of ["Control+Alt+r", "Shift+Alt+r"]) {
+      await page.keyboard.press(key);
+      await expect(lineColor(page, 1), `${key} 不该上色`).toHaveCount(0);
+    }
+
+    // 行颜色显示关掉：与隐藏的色块同口径，快捷键也不生效（重新打开后也不该有颜色）
+    await page.getByRole("button", { name: "行颜色显示", exact: true }).click();
+    await caretTo(page, 1, 0);
+    await page.keyboard.press("Alt+r");
+    await expect(page.locator(ALL_LINE_COLORS)).toHaveCount(0);
+    await page.getByRole("button", { name: "行颜色显示", exact: true }).click();
+    await caretTo(page, 1, 0);
+    await expect(lineColor(page, 1)).toHaveCount(0);
   });
 });

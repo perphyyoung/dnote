@@ -33,6 +33,7 @@ import {
   useLineMarks,
   type LineMarksSnapshot,
 } from "@/features/settings/lineMarks";
+import { LINE_COLORS } from "@/features/settings/lineColors";
 import { showLineColors } from "@/features/settings/lineColorsVisible";
 import type { Panel } from "@/features/notes/useNotes";
 import { useNotes } from "@/features/notes/useNotes";
@@ -656,7 +657,7 @@ function onInput(e: Event): void {
 
 /**
  * Ctrl+D 删除当前行；Alt+↑/↓ 上下移动当前行；Alt+S 星标 / 取消星标当前行；
- * 结构性编辑的 Ctrl+Y / Ctrl+Shift+Z 重做。
+ * Alt+R/G/B/N 给当前行标红 / 绿 / 蓝 / 清除颜色；结构性编辑的 Ctrl+Y / Ctrl+Shift+Z 重做。
  *
  * 判定一律用 `e.code`（物理键位），不受输入法与键盘布局影响；**输入法组字中直接放行** ——
  * 那时的按键是在选字，不是在下命令（原生键位不需要这层判断，自研键位必须判）。
@@ -707,12 +708,22 @@ function onKeydown(e: KeyboardEvent): void {
     moveCurrentLine(e.code === "ArrowUp" ? -1 : 1);
     return;
   }
-  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyS") {
-    // 按住连发会把星标来回翻，忽略连发；`!ctrlKey` 同时挡掉 `AltGr+S`（那时是在打字符）
-    if (e.repeat) return;
-    e.preventDefault(); // 免得平台把 Alt+字母 当菜单助记键
-    const line = caretIndex.value;
-    if (line !== null) marks.setStar(line, !marks.starAt(line));
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    if (e.code === "KeyS") {
+      // 按住连发会把星标来回翻，忽略连发；`!ctrlKey` 同时挡掉 `AltGr+S`（那时是在打字符）
+      if (e.repeat) return;
+      e.preventDefault(); // 免得平台把 Alt+字母 当菜单助记键
+      const line = caretIndex.value;
+      if (line !== null) marks.setStar(line, !marks.starAt(line));
+      return;
+    }
+    // 行颜色快捷键：R 红 / G 绿 / B 蓝 / N 无色；显示开关关掉时与隐藏的色块同口径，不生效
+    const option = LINE_COLORS.find((item) => item.code === e.code);
+    if (option !== undefined && showLineColors.value) {
+      e.preventDefault(); // 免得平台把 Alt+字母 当菜单助记键
+      const line = caretIndex.value;
+      if (line !== null) marks.setColor(line, option.value);
+    }
   }
 }
 

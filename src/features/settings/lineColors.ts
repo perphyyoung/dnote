@@ -11,11 +11,12 @@
  */
 
 /// 色板：只有「无色 + 红 / 绿 / 蓝」四种，直接平铺在浮条上。第一项 = 没有颜色（行下不画细线）
+/// `code` / `shortcut` 与键盘监听、按钮 `title` 共用这一份，避免两处各写一份映射
 export const LINE_COLORS = [
-  { value: null, label: "无色" },
-  { value: "#f43f5e", label: "红" },
-  { value: "#16a34a", label: "绿" },
-  { value: "#2563eb", label: "蓝" },
+  { value: null, label: "无色", code: "KeyN", shortcut: "Alt+N" },
+  { value: "#f43f5e", label: "红", code: "KeyR", shortcut: "Alt+R" },
+  { value: "#16a34a", label: "绿", code: "KeyG", shortcut: "Alt+G" },
+  { value: "#2563eb", label: "蓝", code: "KeyB", shortcut: "Alt+B" },
 ] as const;
 
 export type LineColor = string | null;
