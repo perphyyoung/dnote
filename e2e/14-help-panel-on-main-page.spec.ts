@@ -22,7 +22,7 @@ const settingsButton = (page: Page) => page.getByRole("button", { name: "设置"
 const settingsPanel = (page: Page) => page.getByRole("dialog", { name: "设置" });
 
 /// 快捷键表格里逐行出现的键位，顺序也要一致 —— `Alt+↑ / Alt+↓` 是同一行
-const KEYS = ["Ctrl+D", "Alt+↑ / Alt+↓", "Alt+S", "Alt+R / G / B", "Alt+N", "F9"];
+const KEYS = ["Ctrl+D", "Ctrl+C", "Alt+↑ / Alt+↓", "Alt+S", "Alt+R / G / B", "Alt+N", "F9"];
 
 test.describe("帮助面板", () => {
   test.beforeEach(async ({ page }) => {
@@ -58,13 +58,17 @@ test.describe("帮助面板", () => {
     await helpButton(page).click();
     const panel = helpPanel(page);
 
-    // 表格形式：6 行，每行一个行头（键位）+ 一个单元格（说明）。`Alt+↑ / Alt+↓` 与颜色键各自合并成一行，
-    // 所以是 6 行 8 个键位；`Esc` 不在其中（它不上榜）。
+    // 表格形式：7 行，每行一个行头（键位）+ 一个单元格（说明）。`Alt+↑ / Alt+↓` 与颜色键各自合并成一行，
+    // 所以是 7 行 9 个键位；`Esc` 不在其中（它不上榜）。
     const rows = panel.getByRole("row");
     await expect(rows).toHaveCount(KEYS.length);
     const keys = await panel.getByRole("rowheader").allInnerTexts();
     expect(keys.map((text) => text.trim())).toEqual(KEYS);
     for (const row of await rows.all()) await expect(row.getByRole("cell")).not.toBeEmpty();
+
+    // 无选区复制光标行的语义要在说明列写清楚（不只列键位名）
+    const explained = await panel.getByRole("cell").allInnerTexts();
+    expect(explained[KEYS.indexOf("Ctrl+C")]?.trim()).toBe("无选区时复制光标所在行");
 
     // 说明列左缘对齐 —— 这就是"快捷键改成了两列表格"的可证伪判据
     const cells = await panel.getByRole("cell").all();

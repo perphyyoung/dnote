@@ -18,6 +18,7 @@ const appVersion = __APP_VERSION__;
 /// 键位 + 说明。说明列约 196px（≈16 个全角字），超了会折行。
 const SHORTCUTS: ReadonlyArray<{ keys: string; what: string }> = [
   { keys: "Ctrl+D", what: "删除光标所在行" },
+  { keys: "Ctrl+C", what: "无选区时复制光标所在行" },
   { keys: "Alt+↑ / Alt+↓", what: "上下移动光标所在行" },
   { keys: "Alt+S", what: "切换光标所在行星标" },
   { keys: "Alt+R / G / B", what: "行颜色：红 / 绿 / 蓝" },
