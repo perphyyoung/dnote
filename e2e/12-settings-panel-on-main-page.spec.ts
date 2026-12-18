@@ -16,7 +16,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { backupPath, editor as panelEditor, rowHeight, seedLines, test } from "./e2e-helpers";
+import {
+  LINE_BLUE,
+  LINE_RED,
+  backupPath,
+  caretTo,
+  editor as panelEditor,
+  expectPersistedLines,
+  panelRoot,
+  rowHeight,
+  seedLines,
+  test,
+} from "./e2e-helpers";
 import { e2eLog } from "./e2e-logger";
 
 const DEFAULT_SIZE = "14px";
@@ -88,6 +99,11 @@ test.describe("设置面板", () => {
         "dnote:background-alpha",
         "dnote:foreground-color",
         "dnote:line-height",
+        "dnote:show-line-colors",
+        "dnote:line-colors:main",
+        "dnote:line-stars:main",
+        "dnote:line-colors:secondary",
+        "dnote:line-stars:secondary",
         "dnote:autostart",
         "dnote:always-on-top",
         // 次级面板这三个：备份用例要展开它才能断言两块面板，展开态（与两个宽度）留在
@@ -453,20 +469,35 @@ test.describe("设置面板", () => {
     expect(await rowHeight(page)).toBe(before);
   });
 
-  // ── 全量笔记备份（导出 / 导入 zip）──────────────────────────────────────────
+  // ── 全量备份（导出 / 导入 zip：笔记 + 可见视觉信息）────────────────────────
   // e2e 点不到原生文件对话框：`launchApp` 注入了 `DNOTE_BACKUP_PATH`（实例数据目录里的一个 zip），
   // 导出写它、导入读它 —— 于是这两条覆盖的是「打包 → 解包 → 二次确认 → 落地」整条链路。
 
-  test("笔记备份：导出 → 改乱 → 导入（确认）后两块面板都还原", async ({ app, page }) => {
+  test("全量备份：导出 → 改乱笔记与视觉 → 导入（确认）后全部还原", async ({ app, page }) => {
     const zip = backupPath(app);
     fs.rmSync(zip, { force: true }); // 同 worker 同序号复用目录：先清掉上一轮残留
     const mainText = NOTE.join("\n");
     const secondaryText = "次级面板的内容";
     await seedSecondary(page, secondaryText);
 
-    // 导出：真的落盘一个 zip，状态行报出**绝对路径**（只给文件名没法定位）
+    // 预置星标 + 行颜色（两块面板各一份）
+    await caretTo(page, 0, 0);
+    await page.getByRole("button", { name: "星标当前行", exact: true }).click();
+    await page.getByRole("button", { name: "红", exact: true }).click();
+    await caretTo(page, 0, 0, "secondary");
+    await page.getByRole("button", { name: "星标当前行", exact: true }).click();
+    await page.getByRole("button", { name: "蓝", exact: true }).click();
+
+    // 预置可见视觉偏好：字号 / 行高 / 前景 / 背景 / 透明度
     await gear(page).click();
-    await page.getByRole("button", { name: "导出笔记备份" }).click();
+    await slider(page).fill("18");
+    await page.getByLabel("笔记行高比").fill("1.8");
+    await page.getByLabel("前景颜色", { exact: true }).fill("#cbd5e1");
+    await page.getByLabel("背景颜色", { exact: true }).fill("#123456");
+    await page.getByLabel("背景透明度", { exact: true }).fill("0.6");
+
+    // 导出：真的落盘一个 zip，状态行报出**绝对路径**（只给文件名没法定位）
+    await page.getByRole("button", { name: "导出全量备份" }).click();
     await expect(panel(page).getByText(`已导出到 ${zip}`)).toBeVisible();
     expect(fs.existsSync(zip), "导出应真的落盘").toBe(true);
     expect(fs.statSync(zip).size, "导出的 zip 不该是空文件").toBeGreaterThan(0);
@@ -475,16 +506,42 @@ test.describe("设置面板", () => {
     await page.keyboard.press("Escape");
     await panelEditor(page).fill("被改乱的主面板");
     await panelEditor(page, "secondary").fill("被改乱的次级面板");
+    await expectPersistedLines(app.dataDir, ["被改乱的主面板"]);
+    await expectPersistedLines(app.dataDir, ["被改乱的次级面板"], "secondary");
+
+    // 再把视觉状态改乱，并重载让各偏好模块从 localStorage 重新初始化
+    await page.evaluate(() => {
+      localStorage.setItem("dnote:font-size", "10");
+      localStorage.setItem("dnote:line-height", "1");
+      localStorage.setItem("dnote:foreground-color", "#000000");
+      localStorage.setItem("dnote:background-color", "#abcdef");
+      localStorage.setItem("dnote:background-alpha", "1");
+      localStorage.setItem("dnote:show-line-colors", "0");
+      localStorage.setItem("dnote:line-colors:main", JSON.stringify(["#16a34a"]));
+      localStorage.setItem("dnote:line-stars:main", JSON.stringify([false]));
+      localStorage.setItem("dnote:line-colors:secondary", JSON.stringify([]));
+      localStorage.setItem("dnote:line-stars:secondary", JSON.stringify([false]));
+    });
+    await page.reload();
+    await expect(panelEditor(page)).toHaveCSS("font-size", "10px");
+    await expect(page.getByRole("application")).toHaveCSS("background-color", "rgb(171, 205, 239)");
+    await expect(page.getByRole("button", { name: "行颜色显示", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(panelRoot(page, "main").locator('[data-line-color-underline="0"]')).toHaveCount(0);
 
     // 导入 → 取消：一个字节都不该动
     await gear(page).click();
     const confirm = page.getByRole("alertdialog", { name: "导入确认" });
-    await page.getByRole("button", { name: "导入笔记备份" }).click();
+    await page.getByRole("button", { name: "导入全量备份" }).click();
     await expect(confirm, "导入前必须二次确认").toBeVisible();
 
     // 模态必须压住那颗"切换次级面板"的圆把手：它自己 z-40（有意在设置/帮助面板之上），
     // 所以确认框不能只跟面板同档 —— 判据是"点把手中心时命中的是谁"，不认 class、不钉 z 数值
-    const handleBox = (await page.getByRole("button", { name: "次级面板" }).boundingBox())!;
+    const handleBox = (await page
+      .getByRole("button", { name: "次级面板", exact: true })
+      .boundingBox())!;
     const overHandle = await page.evaluate(
       ({ x, y }) => {
         const el = document.elementFromPoint(x, y);
@@ -497,21 +554,45 @@ test.describe("设置面板", () => {
     await page.getByRole("button", { name: "取消导入" }).click();
     await expect(confirm).toHaveCount(0);
     expect(await panelEditor(page).inputValue()).toBe("被改乱的主面板");
+    await expect(panelEditor(page)).toHaveCSS("font-size", "10px");
 
-    // 导入 → 确认：两块面板都还原成导出那一刻的内容
-    await page.getByRole("button", { name: "导入笔记备份" }).click();
+    // 导入 → 确认：两块面板的笔记与可见视觉信息都还原成导出那一刻
+    await page.getByRole("button", { name: "导入全量备份" }).click();
     await expect(confirm).toBeVisible();
     await page.getByRole("button", { name: "确认导入" }).click();
     await expect(confirm).toHaveCount(0);
     await expect(panel(page).getByText("已导入")).toBeVisible();
     expect(await panelEditor(page).inputValue()).toBe(mainText);
     expect(await panelEditor(page, "secondary").inputValue()).toBe(secondaryText);
+
+    await expect(panelEditor(page)).toHaveCSS("font-size", "18px");
+    await expect(panelEditor(page)).toHaveCSS("color", "rgb(203, 213, 225)");
+    await expect(page.getByRole("application")).toHaveCSS(
+      "background-color",
+      "rgba(18, 52, 86, 0.6)",
+    );
+    expect(await rowHeight(page)).toBe(Math.round(18 * 1.8));
+    await expect(page.getByRole("button", { name: "行颜色显示", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    const mainUnderline = panelRoot(page, "main").locator('[data-line-color-underline="0"]');
+    await expect(mainUnderline).toHaveCount(1);
+    expect(await mainUnderline.getAttribute("style")).toContain(LINE_RED);
+    await expect(panelRoot(page, "main").locator('[data-line-star="0"]')).toHaveCount(1);
+    const secondaryUnderline = panelRoot(page, "secondary").locator(
+      '[data-line-color-underline="0"]',
+    );
+    await expect(secondaryUnderline).toHaveCount(1);
+    expect(await secondaryUnderline.getAttribute("style")).toContain(LINE_BLUE);
+    await expect(panelRoot(page, "secondary").locator('[data-line-star="0"]')).toHaveCount(1);
   });
 
-  test("笔记备份：文件不存在 / 不是 zip 时报错，且不动笔记", async ({ app, page }) => {
+  test("全量备份：文件不存在 / 不是 zip 时报错，且不动笔记", async ({ app, page }) => {
     const zip = backupPath(app);
     await gear(page).click();
-    const trigger = () => page.getByRole("button", { name: "导入笔记备份" });
+    const trigger = () => page.getByRole("button", { name: "导入全量备份" });
 
     // 文件不存在
     fs.rmSync(zip, { force: true });

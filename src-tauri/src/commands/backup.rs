@@ -16,11 +16,12 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::domain::error::CommandError;
 
-/// 导入时返回给前端的两份笔记（顺序固定：主、次级）
+/// 导入时返回给前端的两份笔记（顺序固定：主、次级）与可见视觉信息（旧包为 None）
 #[derive(Debug, Serialize, specta::Type)]
 pub struct BackupNotes {
     pub main: Vec<String>,
     pub secondary: Vec<String>,
+    pub visual: Option<String>,
 }
 
 fn to_error(e: impl std::fmt::Display) -> CommandError {
@@ -68,15 +69,17 @@ async fn pick_file(
         .and_then(|file| file.as_path().map(PathBuf::from))
 }
 
-/// 导出：把前端传来的两份笔记打包成 zip，返回落盘路径；用户取消时返回 None。
+/// 导出：把前端传来的两份笔记与可见视觉信息打包成 zip，返回落盘路径；用户取消时返回 None。
 ///
-/// 笔记内容由**前端传入**（它是唯一事实源）：前端会先 `flushNow()`，所以盘上与导出内容一致。
+/// 笔记内容由**前端传入**（它是唯一事实源）：前端会先 `flushNow()`，所以盘上与导出内容一致；
+/// 视觉信息也由前端生成（色板白名单 / 值域规则只在前端维护，Rust 只负责原样打包）。
 #[tauri::command]
 #[specta::specta]
 pub async fn export_notes_backup(
     app: AppHandle,
     main: Vec<String>,
     secondary: Vec<String>,
+    visual: String,
 ) -> Result<Option<String>, CommandError> {
     // 精确到秒：同一天连导多次，默认文件名也不会撞。分隔符用 `-` 而不是 `:` ——
     // Windows 文件名不允许冒号。
@@ -84,34 +87,44 @@ pub async fn export_notes_backup(
         "dnote-notes-{}.zip",
         chrono::Local::now().format("%Y%m%d-%H%M%S")
     );
-    let Some(path) = pick_file(&app, "导出笔记备份", Some(default_name), true).await else {
-        crate::log_info!("导出笔记备份：用户取消");
+    let Some(path) = pick_file(&app, "导出全量备份", Some(default_name), true).await else {
+        crate::log_info!("导出全量备份：用户取消");
         return Ok(None);
     };
-    crate::infra::backup::write_backup(&path, &main, &secondary).map_err(to_error)?;
+    crate::infra::backup::write_backup(&path, &main, &secondary, Some(&visual))
+        .map_err(to_error)?;
     let shown = path.display().to_string();
     crate::log_info!(
-        "笔记备份已导出：{shown}（主 {} 行 / 次级 {} 行）",
+        "全量备份已导出：{shown}（主 {} 行 / 次级 {} 行 / 视觉信息已附带）",
         main.len(),
         secondary.len()
     );
     Ok(Some(shown))
 }
 
-/// 导入：选 zip 并解出两份笔记返回给前端（**不落盘** —— 由前端确认后写入）。
+/// 导入：选 zip 并解出两份笔记与可见视觉信息返回给前端（**不落盘** —— 由前端确认后写入）。
 #[tauri::command]
 #[specta::specta]
 pub async fn import_notes_backup(app: AppHandle) -> Result<Option<BackupNotes>, CommandError> {
-    let Some(path) = pick_file(&app, "导入笔记备份", None, false).await else {
-        crate::log_info!("导入笔记备份：用户取消");
+    let Some(path) = pick_file(&app, "导入全量备份", None, false).await else {
+        crate::log_info!("导入全量备份：用户取消");
         return Ok(None);
     };
-    let (main, secondary) = crate::infra::backup::read_backup(&path).map_err(to_error)?;
+    let (main, secondary, visual) = crate::infra::backup::read_backup(&path).map_err(to_error)?;
     crate::log_info!(
-        "笔记备份已解析：{}（主 {} 行 / 次级 {} 行）",
+        "全量备份已解析：{}（主 {} 行 / 次级 {} 行 / 视觉信息 {}）",
         path.display(),
         main.len(),
-        secondary.len()
+        secondary.len(),
+        if visual.is_some() {
+            "有"
+        } else {
+            "无（旧版备份）"
+        }
     );
-    Ok(Some(BackupNotes { main, secondary }))
+    Ok(Some(BackupNotes {
+        main,
+        secondary,
+        visual,
+    }))
 }

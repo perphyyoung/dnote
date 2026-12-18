@@ -35,6 +35,8 @@ import {
   setLineHeightRatio,
 } from "@/features/settings/lineHeight";
 import { setShowLineColors, showLineColors } from "@/features/settings/lineColorsVisible";
+import { useLineMarks } from "@/features/settings/lineMarks";
+import { applyAppearance } from "@/features/settings/visualState";
 import type { Theme } from "@/features/settings/themes";
 import { contrastRatio, matchTheme, THEMES } from "@/features/settings/themes";
 import {
@@ -116,7 +118,7 @@ function toggleOverlay(which: "settings" | "help"): void {
   overlay.value = overlay.value === which ? null : which;
 }
 
-// ── 全量笔记备份：导出 / 导入两块面板的笔记（zip）────────────────────────────
+// ── 全量备份：导出 / 导入两块面板的笔记与可见视觉信息（zip）──────────────────
 /// 备份行的动作结果提示：面板里唯一的动作反馈（导出要能说明存到哪了、导入要能说明失败原因）
 const backupMsg = ref<string | null>(null);
 const backupError = ref<string | null>(null);
@@ -151,28 +153,37 @@ async function onImportNotes(): Promise<void> {
   }
 }
 
-/// 确认导入：两块面板各替换一次。可见编辑器走 `replaceAll`（内部是 `applyEdit`，可 Ctrl+Z 撤销），
-/// 收起的面板没有编辑器实例，退回 `setContent` + `flushNow`
+/// 确认导入：视觉信息先落地，再替换两块面板的笔记。可见编辑器走 `replaceAll`（内部是
+/// `applyEdit`，文本连同星标 / 行颜色一起进撤销栈，主面板可 Ctrl+Z）；收起的面板没有编辑器实例，
+/// 退回 `setContent` + `flushNow` 并直接替换行标记。旧版包（`visual === null`）只覆盖笔记。
 function confirmImport(): void {
   const notes = pendingImport.value;
   pendingImport.value = null;
   if (notes === null) return;
+  if (notes.visual !== null) applyAppearance(notes.visual.appearance);
   const targets = [
-    { panel: "main" as const, editor: mainEditor.value, text: notes.main.join("\n") },
+    {
+      panel: "main" as const,
+      editor: mainEditor.value,
+      text: notes.main.join("\n"),
+      marks: notes.visual?.marks.main,
+    },
     {
       panel: "secondary" as const,
       editor: secondaryEditor.value,
       text: notes.secondary.join("\n"),
+      marks: notes.visual?.marks.secondary,
     },
   ];
-  for (const { panel, editor, text } of targets) {
+  for (const { panel, editor, text, marks } of targets) {
     if (editor !== null) {
-      editor.replaceAll(text);
+      editor.replaceAll(text, marks);
       continue;
     }
     const store = useNotes(panel);
     store.setContent(text);
     store.flushNow();
+    if (marks !== undefined) useLineMarks(panel).replace(marks);
   }
   backupMsg.value = "已导入";
 }
@@ -718,18 +729,19 @@ function onVisibilityChange(): void {
           </button>
         </div>
 
-        <!-- 全量笔记备份：两块面板的笔记打包成 zip（导出）/ 从 zip 覆盖回来（导入）。
-             只覆盖**笔记**，不动字号/颜色/热键这些界面偏好；导入是破坏性操作，必须二次确认
+        <!-- 全量备份：两块面板的笔记 + 可见视觉信息（星标 / 行颜色 / 字号 / 行高 / 配色 /
+             行颜色开关）打包成 zip（导出）/ 从 zip 覆盖回来（导入）。热键 / 开机自启 / 置顶等
+             非视觉偏好不在包里；旧版只有笔记的备份仍可导入。导入是破坏性操作，必须二次确认
              （见 design.md「删除与确认」）。状态行是面板里唯一的动作反馈：导出把**绝对路径**
              报出来（只给文件名没法定位）、导入要说明失败原因。 -->
         <div class="border-t border-slate-700 pt-2">
           <div class="flex items-center justify-between gap-2">
-            <p class="text-xs text-slate-300">全量笔记备份</p>
+            <p class="text-xs text-slate-300">全量备份</p>
             <div class="flex items-center gap-2">
               <button
                 type="button"
                 class="rounded px-2 py-1 text-[11px] text-slate-400 transition hover:bg-slate-700 hover:text-slate-200"
-                aria-label="导出笔记备份"
+                aria-label="导出全量备份"
                 @click="onExportNotes"
               >
                 导出
@@ -737,7 +749,7 @@ function onVisibilityChange(): void {
               <button
                 type="button"
                 class="rounded px-2 py-1 text-[11px] text-slate-400 transition hover:bg-slate-700 hover:text-slate-200"
-                aria-label="导入笔记备份"
+                aria-label="导入全量备份"
                 @click="onImportNotes"
               >
                 导入
@@ -774,7 +786,9 @@ function onVisibilityChange(): void {
         aria-label="导入确认"
         @pointerdown.stop
       >
-        <p class="text-xs text-slate-200">将用备份覆盖主面板与次级面板的全部笔记。</p>
+        <p class="text-xs text-slate-200">
+          将覆盖主面板与次级面板的全部笔记，并恢复星标、行颜色、字号、行高与配色。
+        </p>
         <div class="flex justify-end gap-2">
           <button
             type="button"

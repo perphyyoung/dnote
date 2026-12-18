@@ -1106,11 +1106,12 @@ function applyEdit(
 }
 
 /**
- * 用外部文本整份替换（导入笔记备份用）：走同一个 `applyEdit`，于是这一笔也在浏览器撤销栈里
+ * 用外部文本整份替换（导入全量备份用）：走同一个 `applyEdit`，于是这一笔也在浏览器撤销栈里
  * （主面板可 Ctrl+Z 撤销）。光标落在文首 —— 导入后用户看到的是新内容的开头。
+ * 传入 `marksAfter` 时星标 / 行颜色一起替换进 `structural` 快照，撤销时与文本一起回退。
  */
-function replaceAll(text: string): void {
-  applyEdit(text, { start: 0, end: 0 }, 0);
+function replaceAll(text: string, marksAfter?: LineMarksSnapshot): void {
+  applyEdit(text, { start: 0, end: 0 }, 0, marksAfter);
 }
 
 defineExpose({ replaceAll });
